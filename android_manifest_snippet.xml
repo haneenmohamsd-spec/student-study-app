@@ -1,0 +1,10 @@
+<!-- أضف هذه الأذونات داخل ملف android/app/src/main/AndroidManifest.xml فوق وسم <application> -->
+<uses-permission android:name="android.permission.INTERNET" />
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+<uses-permission android:name="android.permission.VIBRATE" />
+<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+<!-- وأضف هذا السطر داخل وسم <application> لتعريف قناة الإشعارات الافتراضية -->
+<meta-data
+    android:name="com.google.firebase.messaging.default_notification_channel_id"
+    android:value="teacher_announcements_channel" />
