@@ -1,0 +1,60 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Prepare Android project and build APK
+        run: |
+          mkdir -p /tmp/app_src
+          cp -r lib pubspec.yaml /tmp/app_src/
+          flutter create . --project-name student_study_app --org com.haneen.study
+          rm -rf lib
+          cp -r /tmp/app_src/lib /tmp/app_src/pubspec.yaml .
+          python3 - << 'EOF'
+          import os
+          m_path = "android/app/src/main/AndroidManifest.xml"
+          with open(m_path, "r", encoding="utf-8") as f:
+              m = f.read()
+          perms = '    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.VIBRATE" />\n    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />\n'
+          if "POST_NOTIFICATIONS" not in m:
+              m = m.replace("<application", perms + "    <application", 1)
+          with open(m_path, "w", encoding="utf-8") as f:
+              f.write(m)
+          for gp in ["android/app/build.gradle.kts", "android/app/build.gradle"]:
+              if os.path.exists(gp):
+                  with open(gp, "r", encoding="utf-8") as f:
+                      g = f.read()
+                  if "coreLibraryDesugaringEnabled" not in g:
+                      if gp.endswith(".kts"):
+                          g = g.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", 1)
+                          g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")\n}\n'
+                      else:
+                          g = g.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true", 1)
+                          g += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
+                  with open(gp, "w", encoding="utf-8") as f:
+                      f.write(g)
+          EOF
+          flutter pub get
+          flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: student-study-app-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
